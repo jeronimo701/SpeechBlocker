@@ -10,6 +10,14 @@
 |---|---|---|
 | Android 8.0+ | 1.2.0 · debug APK | `ru.nanospora.speechblocker` |
 
+
+## Скриншоты
+
+Снимок Speech Blocker 1.2.0 из предоставленных автором материалов проверки на Android 15. На странице показана текущая версия; прежняя галерея 1.0.0 заменена.
+
+<p><img src="docs/screenshots/phone-main-1.2.0.png" alt="Главный экран Speech Blocker 1.2.0" width="320"> </p>
+
+
 ## Что умеет
 
 **Микшер звуков.** 9 генераторов шума и 4 процедурные текстуры: дождь, водопад, ветер и кафе. Записей голосов нет.
@@ -39,12 +47,6 @@
 | `SpeechBlocker-1.2.0-debug.apk` | [APK](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.2.0/SpeechBlocker-1.2.0-debug.apk) |
 
 Сборки подписаны отладочным сертификатом. Для обновления поверх прежней установки подпись должна совпадать. Контрольные суммы — `SHA256SUMS.txt` в релизе.
-
-## Интерфейс
-
-<p><img src="docs/screenshots/phone-dark.png" width="300" alt="Speech Blocker, тёмная тема"> <img src="docs/screenshots/phone-light.png" width="300" alt="Speech Blocker, светлая тема"></p>
-
-[Широкий экран](docs/screenshots/wide-dark.png). Снимки интерфейса 1.0.0 из предоставленной автором проверки Android 15; при публикации повторно на устройстве не снимались.
 
 ## Ограничения и проверка
 
