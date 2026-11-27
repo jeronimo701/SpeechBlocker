@@ -1,0 +1,17 @@
+/.gradle*/
+/.kotlin/
+**/build/
+**/local.properties
+**/*.jks
+**/*.keystore
+**/*.pfx
+*.log
+**/__pycache__/
+**/jniLibs/
+/dist/
+/releases/
+/vendor/*.apk
+/vendor/*.zip
+/vendor/torrserver-binaries-MatriX.151/
+.idea/
+.vscode/
