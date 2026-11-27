@@ -33,18 +33,18 @@ class PlaybackService : Service() {
     private var wakeRenewedAt = 0L
     private val endService = Runnable { stopForeground(STOP_FOREGROUND_REMOVE); foreground = false; stopSelf() }
     private val noisy = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { pause() }
+        override fun onReceive(context: Context?, intent: Intent?) { pause(reason = "headphones disconnected") }
     }
     private val tick = object : Runnable {
         override fun run() {
             val state = model.state.value
             if (state.playing && SystemClock.elapsedRealtime() - wakeRenewedAt > 300000) holdWakeLock()
-            if (state.playing && state.timerEnd > 0 && SystemClock.elapsedRealtime() >= state.timerEnd) pause(close = true)
+            if (state.playing && state.timerEnd > 0 && SystemClock.elapsedRealtime() >= state.timerEnd) pause(close = true, reason = "timer")
             val target = if (model.state.value.playing && musicUri.isNotEmpty()) state.profile.master * state.profile.musicVolume * .42f * duck else 0f
             musicGain += (target - musicGain) * .18f
             if (abs(musicGain - target) < .0001f) musicGain = target
             music.volume = musicGain.coerceIn(0f, .42f)
-            if (!state.playing && musicGain == 0f && music.isPlaying) music.pause()
+            if (musicGain == 0f && target == 0f && music.isPlaying) music.pause()
             handler.postDelayed(this, if (state.playing || musicGain > 0f) 40 else 1000)
         }
     }
@@ -54,7 +54,7 @@ class PlaybackService : Service() {
         manager.createNotificationChannel(NotificationChannel("playback", "Воспроизведение", NotificationManager.IMPORTANCE_LOW))
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:audio")
         wakeLock.setReferenceCounted(false)
-        engine = NoiseEngine { message -> handler.post { model.update { it.copy(error = message) }; pause() } }
+        engine = NoiseEngine { message -> handler.post { model.update { it.copy(error = message) }; pause(reason = "audio output error") } }
         music = ExoPlayer.Builder(this).build().apply {
             setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA)
                 .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
@@ -83,14 +83,14 @@ class PlaybackService : Service() {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setOnAudioFocusChangeListener({ change ->
                 when (change) {
-                    AudioManager.AUDIOFOCUS_LOSS -> { hasFocus = false; pause() }
+                    AudioManager.AUDIOFOCUS_LOSS -> { hasFocus = false; pause(reason = "audio focus loss") }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                         resumeOnGain = model.state.value.playing
-                        pause(releaseFocus = false, finish = false)
+                        pause(releaseFocus = false, finish = false, reason = "transient audio focus loss")
                     }
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = .2f; engine.profile = model.state.value.profile.copy(master = model.state.value.profile.master * duck) }
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = .2f; engine.profile = model.renderProfile().let { it.copy(master = it.master * duck) } }
                     AudioManager.AUDIOFOCUS_GAIN -> {
-                        hasFocus = true; duck = 1f; engine.profile = model.state.value.profile
+                        hasFocus = true; duck = 1f; engine.profile = model.renderProfile()
                         if (resumeOnGain) { resumeOnGain = false; startPlayback() }
                     }
                 }
@@ -99,16 +99,16 @@ class PlaybackService : Service() {
         else registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         scope.launch {
             model.state.collect { state ->
-                engine.profile = state.profile.copy(master = state.profile.master * duck)
+                engine.profile = state.headphones.apply(state.profile).let { it.copy(master = it.master * duck) }
                 if (musicUri != state.profile.musicUri) {
                     musicUri = state.profile.musicUri
                     music.stop(); music.clearMediaItems(); musicGain = 0f; music.volume = 0f
                     if (musicUri.isNotEmpty()) {
                         music.setMediaItem(MediaItem.fromUri(musicUri)); music.prepare()
-                        music.playWhenReady = state.playing
+                        music.playWhenReady = state.playing && state.profile.musicVolume > 0f
                     }
                 }
-                if (state.playing && musicUri.isNotEmpty() && !music.playWhenReady) music.play()
+                if (state.playing && state.profile.musicVolume > 0f && musicUri.isNotEmpty() && !music.playWhenReady) music.play()
                 if (foreground && shownName != state.profile.name) publish()
             }
         }
@@ -119,8 +119,8 @@ class PlaybackService : Service() {
         when (intent?.action) {
             PLAY -> startPlayback()
             PAUSE -> pause()
-            STOP -> pause(close = true)
-            else -> if (!model.state.value.playing) pause(close = true)
+            STOP -> pause(close = true, reason = "notification stop")
+            else -> if (!model.state.value.playing) pause(close = true, reason = "service without play command")
         }
         return START_NOT_STICKY
     }
@@ -135,13 +135,15 @@ class PlaybackService : Service() {
         holdWakeLock()
         model.update { it.copy(playing = true, error = null, timerEnd = if (it.timerEnd > 0) it.timerEnd else
             if (it.timerMinutes > 0) SystemClock.elapsedRealtime() + it.timerMinutes * 60000L else 0) }
-        engine.profile = model.state.value.profile.copy(master = model.state.value.profile.master * duck)
+        engine.profile = model.renderProfile().let { it.copy(master = it.master * duck) }
         engine.audible = true; engine.wake()
-        if (musicUri.isNotEmpty()) music.play()
+        if (musicUri.isNotEmpty() && model.state.value.profile.musicVolume > 0f) music.play()
         handler.removeCallbacks(tick); handler.post(tick)
         publish()
     }
-    private fun pause(releaseFocus: Boolean = true, finish: Boolean = true, close: Boolean = false) {
+    private fun pause(releaseFocus: Boolean = true, finish: Boolean = true, close: Boolean = false, reason: String = "pause command") {
+        // Local lifecycle diagnostics only: no file names, profile contents, or external reporting.
+        android.util.Log.i("SpeechBlockerPlayback", "Paused: $reason")
         if (releaseFocus) { resumeOnGain = false; audio.abandonAudioFocusRequest(focus); hasFocus = false }
         engine.audible = false; engine.wake()
         model.update { it.copy(playing = false, timerEnd = if (finish) 0 else it.timerEnd) }
@@ -195,3 +197,5 @@ class PlaybackService : Service() {
         }
     }
 }
+
+

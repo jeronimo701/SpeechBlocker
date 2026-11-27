@@ -49,7 +49,7 @@ private class Pink {
     }
 }
 
-/** Procedural textures: babble is modulated formant noise, never intelligible speech. */
+/** Procedural noise and independently articulated synthetic voices. */
 private class Texture(private val type: Source, private val rate: Int, seed: Long) {
     private val random = Random(seed)
     private val pink = Pink()
@@ -61,17 +61,18 @@ private class Texture(private val type: Source, private val rate: Int, seed: Lon
     private var drop = 0.0
     private val speechLow = Biquad().apply { band(650.0, .65, rate) }
     private val speechHigh = Biquad().apply { band(2100.0, .8, rate) }
-    private val voices = Array(8) { i ->
-        arrayOf(Biquad().apply { band(330.0 + i * 95, 2.0, rate) }, Biquad().apply { band(1100.0 + i * 230, 2.5, rate) })
+    private val babble = if (type == Source.BABBLE || type == Source.CAFE) BabbleSynth(rate, seed) else null
+    private val murmur = if (type == Source.MURMUR) MurmurSynth(rate, seed) else null
+    fun configure(profile: Profile) {
+        babble?.mode = if (type == Source.CAFE) BabbleMode.DISTANT else profile.babbleMode
+        murmur?.mode = profile.murmurMode
     }
-    private val voiceGains = DoubleArray(8)
     fun sample(): Double {
         val white = random.nextDouble() * 2 - 1
         frame++
         if (frame % 128 == 0L) {
             val t = frame.toDouble() / rate
             envelope = .6 + .25 * sin(t * .73) + .12 * sin(t * 1.91)
-            for (i in voices.indices) voiceGains[i] = .15 + .85 * (.5 + .5 * sin(t * (2.3 + .33 * i) + i * 1.7)).pow(2)
         }
         return when (type) {
             Source.WHITE -> white * .45
@@ -80,11 +81,7 @@ private class Texture(private val type: Source, private val rate: Int, seed: Lon
             Source.SPEECH -> (speechLow.sample(white) * .55 + speechHigh.sample(white) * .7) * 1.9
             Source.GREY -> { slow += .015 * (white - slow); (white * .18 + slow * 3 + speechHigh.sample(white) * .35) * 1.5 }
             Source.BABBLE, Source.CAFE -> {
-                var sum = 0.0
-                for (i in voices.indices) {
-                    val w = random.nextDouble() * 2 - 1
-                    sum += (voices[i][0].sample(w) + voices[i][1].sample(w)) * voiceGains[i]
-                }
+                var sum = babble!!.sample()
                 if (type == Source.CAFE) {
                     if (random.nextDouble() < .000015) drop = .4
                     drop *= .9993
@@ -107,6 +104,7 @@ private class Texture(private val type: Source, private val rate: Int, seed: Lon
             }
             Source.WATERFALL -> { slow += .05 * (white - slow); pink.sample(white) * .8 + slow * 2 + white * .15 }
             Source.WIND -> { slow += .008 * (white - slow); slow * 5 * envelope }
+            Source.MURMUR -> murmur!!.sample() * .75
         }
     }
 }
@@ -120,6 +118,7 @@ class NoiseDsp(val rate: Int = 48000, seed: Long = 314159) {
     private var master = 0.0
     private val slew = 1 - exp(-1.0 / (.08 * rate))
     fun render(buffer: FloatArray, profile: Profile, audible: Boolean) {
+        textures.forEach { it.configure(profile) }
         // Coefficient morphing over ~80 ms avoids resetting filter histories on slider changes.
         val step = 1 - exp(-buffer.size.toDouble() / (.08 * rate))
         for (i in filters.indices) {
@@ -143,3 +142,4 @@ class NoiseDsp(val rate: Int = 48000, seed: Long = 314159) {
         }
     }
 }
+

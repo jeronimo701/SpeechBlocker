@@ -151,6 +151,11 @@ private fun BlockerScreen(state: AppState, model: BlockerApp, onPlay: () -> Unit
                 Text("Приглушите разговоры. Сохраните внимание.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ProfileCard(state, model, if (wide) 4 else 2) { save = true }
+                HeadphoneCard(state, model)
+                if (state.profile.walking) SectionCard {
+                    Text("Улица — слышать окружающее", fontWeight = FontWeight.SemiBold)
+                    Text("При выборе профиля шумы и музыка выключены. Для ходьбы вдоль дороги используйте прозрачность наушников, если она есть. Добавляйте фон только вручную и тихо: маскировка может скрыть транспорт и сигналы. Приложение не обнаруживает машины и не гарантирует их слышимость.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (wide) Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.weight(1f)) { MixerCard(state, model, onMusic) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) { EqualizerCard(state, model); ComfortCard() }
@@ -178,13 +183,13 @@ private fun BlockerScreen(state: AppState, model: BlockerApp, onPlay: () -> Unit
                 Text("Импорт заменяет текущие настройки и сохранённые профили. Аудиофайлы не включаются; на другом устройстве выберите их заново.",
                     style = MaterialTheme.typography.bodySmall)
                 HorizontalDivider()
-                Text("Speech Blocker · 1.0.0", fontWeight = FontWeight.SemiBold)
+                Text("Speech Blocker · 1.2.0", fontWeight = FontWeight.SemiBold)
                 Text("Всё работает на устройстве. Без микрофона, сети, рекламы и аналитики. Природные фоны и многоголосие синтезируются в реальном времени.",
                     style = MaterialTheme.typography.bodySmall)
             }
         }, confirmButton = { TextButton(onClick = { settings = false }) { Text("Готово") } })
     if (save) {
-        var name by remember { mutableStateOf(if (state.profile.name == "Пользовательский") "Мой профиль" else state.profile.name) }
+        var name by remember { mutableStateOf(state.profile.name) }
         AlertDialog(onDismissRequest = { save = false }, title = { Text("Сохранить профиль") },
             text = { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Название") }, singleLine = true) },
             confirmButton = { TextButton(onClick = { model.save(name); save = false }, enabled = name.isNotBlank()) { Text("Сохранить") } },
@@ -227,24 +232,34 @@ private fun SectionCard(compact: Boolean = false, content: @Composable ColumnSco
 
 @Composable
 private fun ProfileCard(state: AppState, model: BlockerApp, columns: Int, onSave: () -> Unit) = SectionCard(compact = true) {
+    var choose by remember { mutableStateOf(false) }
     Text("АКТИВНЫЙ ПРОФИЛЬ", style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(state.profile.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-    val choices = Presets.all.map { it.name to it } + ("Пользовательский" to null)
+    val choices = listOf(0, 3, 8, 10).map { Presets.all[it].name to Presets.all[it] }
     choices.chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (name, p) ->
                 val label = when (name) {
-                    "Универсальное подавление речи" -> "Универсальный"
-                    "Разговоры на заднем плане" -> "Фоновые разговоры"
-                    "Максимальная концентрация" -> "Концентрация"
+                    "Маскировка речи — универсальная" -> "Маскировка речи"
+                    "Маскировка речи — громкий офис" -> "Громкий офис"
+                    "Метро — пассажир" -> "Метро · пассажир"
+                    "Улица — вдоль дороги" -> "Улица · пешком"
                     else -> name
                 }
-                FilterChip(state.profile.name == name, { if (p != null) model.select(p) else { model.edit { it }; model.persist() } },
+                FilterChip(state.profile.name == name, { model.select(p) },
                     { Text(label, fontSize = 12.sp, lineHeight = 15.sp) }, modifier = Modifier.weight(1f).semantics { contentDescription = name })
             }
         }
     }
+    OutlinedButton(onClick = { choose = true }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать профиль · ${Presets.all.size} вариантов") }
+    if (choose) AlertDialog(onDismissRequest = { choose = false }, title = { Text("Готовые профили") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            Presets.all.forEach { p -> TextButton(onClick = { model.select(p); choose = false }, modifier = Modifier.fillMaxWidth()) {
+                Text(p.name, modifier = Modifier.weight(1f)); if (state.profile.name == p.name) Text(" ✓")
+            } }
+            TextButton(onClick = { model.edit { it }; model.persist(); choose = false }, modifier = Modifier.fillMaxWidth()) { Text("Мой профиль") }
+        } }, confirmButton = { TextButton(onClick = { choose = false }) { Text("Закрыть") } })
     if (state.saved.isNotEmpty()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("МОИ ПРОФИЛИ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -259,16 +274,44 @@ private fun ProfileCard(state: AppState, model: BlockerApp, columns: Int, onSave
 }
 
 @Composable
+private fun HeadphoneCard(state: AppState, model: BlockerApp) = SectionCard(compact = true) {
+    Text("Ваши наушники", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    HeadphoneType.entries.forEach { type ->
+        FilterChip(state.headphones.type == type, { model.setHeadphones(state.headphones.copy(type = type)) },
+            { Text(type.title) }, modifier = Modifier.fillMaxWidth())
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("ANC включён в наушниках", style = MaterialTheme.typography.bodyMedium)
+            Text(if (state.headphones.anc) "Меньше добавленного низкого гула" else "Настройка для работы без ANC", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(state.headphones.anc, { model.setHeadphones(state.headphones.copy(anc = it)) },
+            modifier = Modifier.semantics { contentDescription = "ANC включён в наушниках" })
+    }
+    Text("Коррекция спектра шумов без повышения общей громкости. ANC включается на самих наушниках. Это стартовая настройка, а не калибровка модели.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 private fun MixerCard(state: AppState, model: BlockerApp, onMusic: () -> Unit) = SectionCard {
     var expanded by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Микшер звуков", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text("${state.profile.levels.count { it > 0 }} активны", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
-    Source.entries.filter { expanded || it in listOf(Source.SPEECH, Source.PINK, Source.RAIN) || state.profile.levels[it.ordinal] > 0 }.forEach { source ->
+    Source.entries.filter { expanded || it in listOf(Source.SPEECH, Source.PINK, Source.RAIN, Source.BABBLE, Source.MURMUR) || state.profile.levels[it.ordinal] > 0 }.forEach { source ->
         LevelSlider(source.title, source.detail, state.profile.levels[source.ordinal], onChange = { value ->
             model.edit { it.copy(levels = it.levels.toMutableList().apply { set(source.ordinal, value) }) }
         }, onFinish = model::persist)
+        if ((source == Source.BABBLE || source == Source.MURMUR) && (expanded || state.profile.levels[source.ordinal] > 0f)) {
+            BabbleMode.entries.forEach { mode ->
+                FilterChip((if (source == Source.BABBLE) state.profile.babbleMode else state.profile.murmurMode) == mode, { model.edit { if (source == Source.BABBLE) it.copy(babbleMode = mode) else it.copy(murmurMode = mode) }; model.persist() },
+                    { Text(mode.title) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "${source.title}: ${mode.title}" })
+            }
+            Text(if (source == Source.BABBLE) "Прежние робоголоса без изменений. В «Кафе» используется их далёкий вариант." else "Экспериментальное бормотание без слов и записей: мягче голосовой импульс, связные слоги и придыхание. Естественность оцените на слух.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) { Text(if (expanded) "−  Свернуть источники" else "+  Все источники шума") }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -299,20 +342,21 @@ private fun LevelSlider(title: String, detail: String, value: Float, enabled: Bo
 @Composable
 private fun EqualizerCard(state: AppState, model: BlockerApp) = SectionCard {
     var edit by remember { mutableStateOf(false) }
+    val appliedEq = state.headphones.apply(state.profile).eq
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Частотный профиль", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         TextButton(onClick = { edit = !edit }) { Text(if (edit) "Готово" else "Настроить", fontSize = 12.sp) }
     }
-    Text("Акцент на разборчивости речи · 300–4000 Гц", style = MaterialTheme.typography.bodySmall,
+    Text("Спектр с учётом наушников · 300–4000 Гц", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.outlineVariant
-    Canvas(Modifier.fillMaxWidth().height(130.dp).semantics { contentDescription = "Эквалайзер: " + state.profile.eq.mapIndexed { i, v -> "${frequencies[i]} Гц ${v.roundToInt()} дБ" }.joinToString() }) {
+    Canvas(Modifier.fillMaxWidth().height(130.dp).semantics { contentDescription = "Эквалайзер с учётом наушников: " + appliedEq.mapIndexed { i, v -> "${frequencies[i]} Гц ${v.roundToInt()} дБ" }.joinToString() }) {
         val slot = size.width / 8
         drawRoundRect(accent.copy(alpha = .06f), Offset(slot * 2.2f, 0f), Size(slot * 4.6f, size.height), CornerRadius(8.dp.toPx()))
         for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), 1.dp.toPx())
-        state.profile.eq.forEachIndexed { i, gain ->
+        appliedEq.forEachIndexed { i, gain ->
             val h = (gain + 15) / 30 * (size.height - 8.dp.toPx())
             drawRoundRect(if (i in 2..6) accent else muted.copy(alpha = .65f),
                 Offset(slot * i + slot * .25f, size.height - h), Size(slot * .5f, h), CornerRadius(5.dp.toPx()))
@@ -320,7 +364,7 @@ private fun EqualizerCard(state: AppState, model: BlockerApp) = SectionCard {
     }
     Row { frequencies.forEach { hz -> Text(if (hz >= 1000) "${hz / 1000}k" else "$hz", modifier = Modifier.weight(1f),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-    Text("−12 … +12 дБ · эквалайзер применяется к шумам", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("−12 … +12 дБ · ползунки меняют профиль, график включает коррекцию наушников. Только для шумов.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (edit) {
         frequencies.forEachIndexed { index, hz ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -370,3 +414,4 @@ private fun PlayerBar(state: AppState, model: BlockerApp, onPlay: () -> Unit, ti
         }
     }
 }
+

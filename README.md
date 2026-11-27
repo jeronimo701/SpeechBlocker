@@ -4,15 +4,15 @@
 
 Офлайн-микшер шумов для Android: подберите фон, который уменьшает разборчивость окружающих разговоров в ваших наушниках.
 
-**[Скачать 1.0.0](https://github.com/jeronimo701/SpeechBlocker/releases/tag/v1.0.0) · [Последний релиз](https://github.com/jeronimo701/SpeechBlocker/releases/latest) · [Что изменилось](CHANGELOG.md) · [Все проекты](https://jeronimo701.github.io/)**
+**[Скачать 1.2.0](https://github.com/jeronimo701/SpeechBlocker/releases/tag/v1.2.0) · [Последний релиз](https://github.com/jeronimo701/SpeechBlocker/releases/latest) · [Что изменилось](CHANGELOG.md) · [Все проекты](https://jeronimo701.github.io/)**
 
 | Требования | Версия | Пакет |
 |---|---|---|
-| Android 8.0+ | 1.0.0 · debug APK | `ru.nanospora.speechblocker` |
+| Android 8.0+ | 1.2.0 · debug APK | `ru.nanospora.speechblocker` |
 
 ## Что умеет
 
-**Микшер звуков.** 8 генераторов шума и 4 процедурные текстуры: дождь, водопад, ветер и кафе. Записей голосов нет.
+**Микшер звуков.** 9 генераторов шума и 4 процедурные текстуры: дождь, водопад, ветер и кафе. Записей голосов нет.
 
 **Профили и эквалайзер.** Готовые пресеты, до 40 собственных профилей и 8 полос EQ для генераторов.
 
@@ -22,12 +22,13 @@
 
 **Офлайн и без микрофона.** Нет INTERNET и RECORD_AUDIO, рекламы и аналитики; приложение не слушает разговоры.
 
-## Что нового
+## Что нового в 1.2.0
 
-- Первый публичный выпуск 1.0.0: генераторы, микшер, пресеты и эквалайзер.
-- Добавлены собственные аудиофайлы, таймер и управление фоновым воспроизведением.
-- Поддержаны профили, экспорт/импорт настроек и светлая, тёмная и системная темы.
-- Интерфейс адаптируется к ширине окна; два столбца доступны от 840 dp.
+- Добавлены экспериментальный источник «Речевое бормотание» и готовый профиль для его пробы. Звук синтезируется на устройстве без TTS, словаря, записей голосов и микрофона.
+- Прежнее звучание сохранено отдельно под названием «Синтетическое многоголосие»; оба источника можно смешивать и настраивать независимо.
+- Расширены профили для чтения, транспорта и других условий; подписи яснее объясняют назначение маскирующего фона.
+- Настройки каждого голосового источника сохраняются в профиле. Импорт прежних JSON поддержан, новый источник после обновления сам не включается.
+- Экспериментальное звучание не заявляется неотличимым от настоящей речи; сравнивать его нужно на слух.
 
 ## Установка
 
@@ -35,7 +36,7 @@
 
 | Файл | Скачать |
 |---|---|
-| `SpeechBlocker-1.0.0-debug.apk` | [APK](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.0.0/SpeechBlocker-1.0.0-debug.apk) |
+| `SpeechBlocker-1.2.0-debug.apk` | [APK](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.2.0/SpeechBlocker-1.2.0-debug.apk) |
 
 Сборки подписаны отладочным сертификатом. Для обновления поверх прежней установки подпись должна совпадать. Контрольные суммы — `SHA256SUMS.txt` в релизе.
 
@@ -43,7 +44,7 @@
 
 <p><img src="docs/screenshots/phone-dark.png" width="300" alt="Speech Blocker, тёмная тема"> <img src="docs/screenshots/phone-light.png" width="300" alt="Speech Blocker, светлая тема"></p>
 
-[Широкий экран](docs/screenshots/wide-dark.png). Снимки из предоставленной автором проверки Android 15; при публикации повторно на устройстве не снимались.
+[Широкий экран](docs/screenshots/wide-dark.png). Снимки интерфейса 1.0.0 из предоставленной автором проверки Android 15; при публикации повторно на устройстве не снимались.
 
 ## Ограничения и проверка
 
@@ -62,3 +63,12 @@ JDK 17 и Android SDK 35. Настройте `ANDROID_HOME` или локаль�
 ## Лицензии
 
 Собственный код: [Jeronimo701 Personal Use 1.0](LICENSE.txt). Сторонние компоненты сохраняют свои условия: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## Послушать экспериментальные фоны
+
+В релизе 1.2.0 приложены 12-секундные синтетические WAV-пробы, не записи людей:
+
+- [murmur-dense-1.2.0.wav](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.2.0/murmur-dense-1.2.0.wav)
+- [murmur-distant-1.2.0.wav](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.2.0/murmur-distant-1.2.0.wav)
+- [babble-dense-robot-1.2.0.wav](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.2.0/babble-dense-robot-1.2.0.wav)
+- [babble-distant-robot-1.2.0.wav](https://github.com/jeronimo701/SpeechBlocker/releases/download/v1.2.0/babble-distant-robot-1.2.0.wav)
